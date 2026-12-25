@@ -1,0 +1,25 @@
+STUDYSYNC PHASE 1 PATCH
+
+This patch adds:
+1. Server-side task pagination (10 per page, max 50 per request).
+2. Total task count and page metadata in GET /api/tasks response.
+3. MongoDB aggregation for dashboard statistics instead of loading every task into Node.js memory.
+4. Frontend Previous/Next pagination controls and page reset when filters change.
+5. Safer handling for empty update payloads and malformed request bodies.
+
+FILES TO REPLACE:
+- backend/controllers/taskController.js
+- frontend/src/pages/Dashboard.jsx
+
+IMPORTANT:
+1. Make a backup of these two files first.
+2. Extract this ZIP into the ROOT of your existing StudySync-Production-Ready folder.
+3. Allow Windows to replace the two files when prompted.
+4. Do not replace your .env files or package files.
+5. Test locally before pushing to GitHub or redeploying.
+
+API RESPONSE CHANGE:
+GET /api/tasks now returns:
+{ "tasks": [...], "pagination": { "page": 1, "limit": 10, "total": 0, "totalPages": 1, "hasNextPage": false, "hasPreviousPage": false } }
+
+The existing frontend has been updated to consume this response. Existing consumers that only read response.data.tasks remain compatible.

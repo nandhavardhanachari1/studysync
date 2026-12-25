@@ -1,4 +1,3 @@
-
 import { createContext, useContext, useEffect, useState } from 'react';
 import api from '../api';
 
@@ -20,36 +19,34 @@ export function AuthProvider({ children }) {
     }
 
     api.get('/auth/me')
-      .then((response) => {
-        setUser(response.data.user);
-      })
+      .then(response => setUser(response.data.user))
       .catch(() => {
         localStorage.removeItem('studyflow_token');
         setUser(null);
       })
-      .finally(() => {
-        setLoading(false);
-      });
+      .finally(() => setLoading(false));
 
     return () => window.removeEventListener('studyflow:unauthorized', handleUnauthorized);
   }, []);
 
-  const login = async (email, password) => {
-    const response = await api.post('/auth/login', { email, password });
-
+  const saveSession = response => {
     localStorage.setItem('studyflow_token', response.data.token);
     setUser(response.data.user);
   };
 
-  const register = async (name, email, password) => {
-    const response = await api.post('/auth/register', {
-      name,
-      email,
-      password
-    });
+  const login = async (email, password) => {
+    const response = await api.post('/auth/login', { email, password });
+    saveSession(response);
+  };
 
-    localStorage.setItem('studyflow_token', response.data.token);
-    setUser(response.data.user);
+  const register = async (name, email, password) => {
+    const response = await api.post('/auth/register', { name, email, password });
+    saveSession(response);
+  };
+
+  const firebaseLogin = async idToken => {
+    const response = await api.post('/auth/firebase', { idToken });
+    saveSession(response);
   };
 
   const logout = () => {
@@ -58,7 +55,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, firebaseLogin, logout }}>
       {children}
     </AuthContext.Provider>
   );

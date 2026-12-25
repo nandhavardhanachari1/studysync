@@ -35,6 +35,9 @@ export default function Dashboard() {
   const { user, logout } = useAuth();
 
   const [tasks, setTasks] = useState([]);
+  const [page, setPage] = useState(1);
+  const [activeView, setActiveView] = useState('dashboard');
+  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [stats, setStats] = useState({
     total: 0,
     pending: 0,
@@ -67,7 +70,7 @@ export default function Dashboard() {
     setError('');
 
     try {
-      const params = { search, sort };
+      const params = { search, sort, page, limit: 10 };
 
       if (status !== 'All') {
         params.status = status;
@@ -83,6 +86,7 @@ export default function Dashboard() {
       ]);
 
       setTasks(taskResponse.data.tasks);
+      setPagination(taskResponse.data.pagination || { page, limit: 10, total: taskResponse.data.tasks.length, totalPages: 1 });
       setStats(statsResponse.data.stats);
     } catch (e) {
       setError(
@@ -91,7 +95,7 @@ export default function Dashboard() {
     } finally {
       setBusy(false);
     }
-  }, [search, status, priority, sort]);
+  }, [search, status, priority, sort, page]);
 
   // Initial loading and filter changes
   useEffect(() => {
@@ -236,6 +240,14 @@ export default function Dashboard() {
     .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate))
     .slice(0, 4);
 
+  const visibleTasks = activeView === 'upcoming'
+    ? tasks.filter(t =>
+        t.dueDate &&
+        t.status !== 'Completed' &&
+        new Date(t.dueDate) >= new Date(new Date().setHours(0, 0, 0, 0))
+      )
+    : tasks;
+
   return (
     <div className="app-shell">
 
@@ -245,25 +257,25 @@ export default function Dashboard() {
           <div className="brand-mark">
             <BookOpen size={21} />
           </div>
-          <span>StudyFlow</span>
+          <span>StudySync</span>
         </div>
 
         <div className="side-label">WORKSPACE</div>
 
-        <div className="side-link active">
+        <button type="button" className={`side-link ${activeView === "dashboard" ? "active" : ""}`} onClick={() => { setActiveView("dashboard"); setPage(1); }}>
           <LayoutDashboard size={18} />
           Dashboard
-        </div>
+        </button>
 
-        <div className="side-link">
+        <button type="button" className={`side-link ${activeView === "mytasks" ? "active" : ""}`} onClick={() => { setActiveView("mytasks"); setPage(1); }}>
           <CheckCircle2 size={18} />
           My tasks
-        </div>
+        </button>
 
-        <div className="side-link">
+        <button type="button" className={`side-link ${activeView === "upcoming" ? "active" : ""}`} onClick={() => { setActiveView("upcoming"); setPage(1); }}>
           <CalendarDays size={18} />
           Upcoming
-        </div>
+        </button>
 
         <div className="sidebar-bottom">
 
@@ -299,7 +311,7 @@ export default function Dashboard() {
             </h1>
 
             <p className="muted">
-              Here’s your study progress at a glance.
+              Here's your study progress at a glance.
             </p>
           </div>
 
@@ -379,7 +391,7 @@ export default function Dashboard() {
 
         <section className="content-grid">
 
-          <div className="primary-column">
+          <div className="primary-column" id="tasks-section">
 
             <div className="section-heading">
 
@@ -391,7 +403,7 @@ export default function Dashboard() {
               </div>
 
               <span className="count-pill">
-                {tasks.length} shown
+                {pagination.total} total
               </span>
 
             </div>
@@ -403,7 +415,7 @@ export default function Dashboard() {
 
                 <input
                   value={search}
-                  onChange={e => setSearch(e.target.value)}
+                  onChange={e => { setSearch(e.target.value); setPage(1); }}
                   placeholder="Search tasks..."
                 />
               </div>
@@ -414,7 +426,7 @@ export default function Dashboard() {
 
                 <select
                   value={status}
-                  onChange={e => setStatus(e.target.value)}
+                  onChange={e => { setStatus(e.target.value); setPage(1); }}
                 >
                   <option>All</option>
                   <option>Pending</option>
@@ -424,7 +436,7 @@ export default function Dashboard() {
 
                 <select
                   value={priority}
-                  onChange={e => setPriority(e.target.value)}
+                  onChange={e => { setPriority(e.target.value); setPage(1); }}
                 >
                   <option>All</option>
                   <option>High</option>
@@ -434,7 +446,7 @@ export default function Dashboard() {
 
                 <select
                   value={sort}
-                  onChange={e => setSort(e.target.value)}
+                  onChange={e => { setSort(e.target.value); setPage(1); }}
                 >
                   <option value="createdAt">Newest</option>
                   <option value="dueDate">Due date</option>
@@ -448,11 +460,11 @@ export default function Dashboard() {
               <div className="empty-state">
                 Loading your tasks...
               </div>
-            ) : tasks.length ? (
+            ) : visibleTasks.length ? (
 
               <div className="task-grid">
 
-                {tasks.map(task => (
+                {visibleTasks.map(task => (
                   <TaskCard
                     key={task._id}
                     task={task}
@@ -488,6 +500,30 @@ export default function Dashboard() {
 
               </div>
 
+            )}
+
+            {!busy && pagination.totalPages > 1 && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 20 }}>
+                <button
+                  className="icon-btn"
+                  disabled={page <= 1}
+                  onClick={() => setPage(current => Math.max(1, current - 1))}
+                  aria-label="Previous page"
+                >
+                  Previous
+                </button>
+                <span className="muted" style={{ fontSize: 13 }}>
+                  Page {pagination.page} of {pagination.totalPages}
+                </span>
+                <button
+                  className="icon-btn"
+                  disabled={page >= pagination.totalPages}
+                  onClick={() => setPage(current => Math.min(pagination.totalPages, current + 1))}
+                  aria-label="Next page"
+                >
+                  Next
+                </button>
+              </div>
             )}
 
           </div>
@@ -592,7 +628,7 @@ export default function Dashboard() {
 
             </section>
 
-            <section className="panel upcoming-panel">
+            <section className="panel upcoming-panel" id="upcoming-section">
 
               <div className="panel-heading">
 
@@ -645,7 +681,7 @@ export default function Dashboard() {
         </section>
 
         <footer className="footer-note">
-          StudyFlow · Built to help students stay organized.
+          StudyFlow Â· Built to help students stay organized.
         </footer>
 
       </main>
@@ -680,3 +716,6 @@ function Stat({ icon, label, value, extra, tone }) {
     </article>
   );
 }
+
+
+
